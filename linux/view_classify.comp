@@ -1,41 +1,60 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "view_quad.glsl"
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer Patches { vec4 p[]; };
-struct Leaf { uint patchId; uint depth; uint flags; uint tile; int xy[12]; uint edge; uint padding; };
-layout(std430,binding=1) buffer Leaves { Leaf leaf[]; };
+layout(std430,binding=1) buffer Leaves { uvec2 leaf[]; };
 layout(std430,binding=2) buffer Counter { uint count; uint overflow; uint wedges; uint maxDepth; };
 layout(std430,binding=5) readonly buffer Scene { mat4 vp; vec4 eye; vec4 forward; vec4 settings; } scene;
+layout(std430,binding=7) buffer WorkQueue { uvec2 work[]; };
+layout(std430,binding=8) buffer QueueCounts { uint queued[2]; };
 layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
-uint edgeIndex(uint t) {const uint e[4]=uint[4](0u,1u,3u,2u);return e[t&3u];}
 vec3 curve(vec3 a,vec3 b,vec3 c,vec3 d,float t) {
-    return mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
+    precise float s=1.0-t;
+    precise vec4 w=vec4(s*s*s,3.0*s*t*s,3.0*t*s*t,t*t*t);
+    precise vec3 result=((w.x*a)+(w.y*b))+((w.z*c)+(w.w*d));
+    return result;
 }
 float seg(vec3 p0,vec3 a,vec3 b) {
-    vec3 d=b-a; float s=dot(d,d);
-    return length(p0-(a+d*(s>0.0?clamp(dot(p0-a,d)/s,0.0,1.0):0.0)));
+    if(all(equal(a,b))) return length(p0-a);
+    vec3 ab=b-a, ba=a-b;
+    float t=dot(p0-a,ab)/dot(ab,ab), s=dot(p0-b,ba)/dot(ba,ba);
+    precise vec3 closest=a*clamp(s,0.0,1.0)+b*clamp(t,0.0,1.0);
+    return length(p0-closest);
 }
-float tri(vec3 q,vec3 a,vec3 b,vec3 c) {
-    vec3 n=cross(b-a,c-a); float nn=dot(n,n);
-    if(nn>1e-25) {
-        vec3 proj=q-n*dot(q-a,n)/nn;
-        if(dot(cross(b-a,proj-a),n)>=0.0 && dot(cross(c-b,proj-b),n)>=0.0 &&
-           dot(cross(a-c,proj-c),n)>=0.0) return abs(dot(q-a,n))*inversesqrt(nn);
-    }
-    return min(seg(q,a,b),min(seg(q,b,c),seg(q,c,a)));
+float tri(vec3 p,vec3 a,vec3 b,vec3 c) {
+    vec3 ab=b-a, ac=c-a, ap=p-a;
+    float d1=dot(ab,ap), d2=dot(ac,ap);
+    if(d1<=0.0 && d2<=0.0) return length(ap);
+    vec3 bp=p-b;
+    float d3=dot(ab,bp), d4=dot(ac,bp);
+    if(d3>=0.0 && d4<=d3) return length(bp);
+    if(d1>=0.0 && d3<=0.0 && d1*d4<=d3*d2)
+        return length(ap-(d1/(d1-d3))*ab);
+    vec3 cp=p-c;
+    float d5=dot(ab,cp), d6=dot(ac,cp);
+    if(d6>=0.0 && d5<=d6) return length(cp);
+    if(d2>=0.0 && d6<=0.0 && d5*d2<=d1*d6)
+        return length(ap-(d2/(d2-d6))*ac);
+    if(d4>=d3 && d5>=d6 && d3*d6<=d5*d4)
+        return length(bp-((d4-d3)/((d4-d3)+(d5-d6))*(c-b)));
+    vec3 n=cross(ab,ac);
+    return abs(dot(ap,n))/length(n);
 }
 float eps(vec3 p0) {
-    return scene.settings.x*max(0.001,abs(dot(p0-scene.eye.xyz,scene.forward.xyz)));
+    return abs(scene.settings.x*dot(p0-scene.eye.xyz,scene.forward.xyz));
 }
 bool visible(vec3 c[16]) {
-    bvec4 low=bvec4(true), high=bvec4(true);
-    bool nearOut=true,farOut=true;
-    for(int i=0;i<16;i++) {
-        vec4 q=scene.vp*vec4(c[i],1);
-        low=bvec4(low.x && q.x< -q.w,low.y && q.y< -q.w,false,false);
-        high=bvec4(high.x && q.x>q.w,high.y && q.y>q.w,false,false);
-        nearOut=nearOut && q.z<0.0; farOut=farOut && q.z>q.w;
+    vec3 lo=c[0],hi=c[0];
+    for(int i=1;i<16;i++) {lo=min(lo,c[i]);hi=max(hi,c[i]);}
+    mat4 m=transpose(scene.vp);
+    vec4 planes[6]=vec4[6](m[3]+m[0],m[3]-m[0],m[3]+m[1],
+                           m[3]-m[1],m[3]+m[2],m[3]-m[2]);
+    for(int i=0;i<6;i++) {
+        vec3 corner=mix(lo,hi,greaterThanEqual(planes[i].xyz,vec3(0)));
+        if(dot(vec4(corner,1),planes[i])<0.0) return false;
     }
-    return !(low.x||low.y||high.x||high.y||nearOut||farOut);
+    return true;
 }
 bool back(vec3 c[16]) {
     vec4 p0=scene.vp*vec4(c[0],1),p1=scene.vp*vec4(c[3],1);
@@ -45,7 +64,8 @@ bool back(vec3 c[16]) {
     vec2 a=p0.xy/p0.w,b=p1.xy/p1.w,d=p2.xy/p2.w,e=p3.xy/p3.w;
     a.y=-a.y;b.y=-b.y;d.y=-d.y;e.y=-e.y;
     vec2 u=b-a,v=d-a,w=d-e,z=b-e;
-    return u.x*v.y-u.y*v.x<0.0 && w.x*z.y-w.y*z.x<0.0;
+    float first=u.x*v.y-u.y*v.x, second=w.x*z.y-w.y*z.x;
+    return (first+16.0)<16.0 && (second+16.0)<16.0;
 }
 bool flatness(vec3 c[16],out bool edges[4]) {
     const int e[16]=int[16](0,1,2,3,3,7,11,15,12,13,14,15,0,4,8,12);
@@ -69,25 +89,37 @@ bool flatness(vec3 c[16],out bool edges[4]) {
         for(int r=0;r<4;r++) rows[r]=curve(c[4*r],c[4*r+1],c[4*r+2],c[4*r+3],u);
         vec3 q=curve(rows[0],rows[1],rows[2],rows[3],v);
         float d=min(tri(q,c[0],c[3],c[12]),tri(q,c[15],c[12],c[3]));
-        if(mix(d,length(mix(mix(c[0],c[3],u),mix(c[12],c[15],u),v)-q),scene.settings.y)>tolerance) return true;
+        precise vec3 bilinear=(c[0]*((1.0-u)*(1.0-v))+c[15]*(u*v))+
+                              (c[3]*(u*(1.0-v))+c[12]*((1.0-u)*v));
+        if(mix(d,length(bilinear-q),scene.settings.y)>tolerance) return true;
     }
     return false;
 }
-void halves(vec3 a,vec3 b,vec3 c,vec3 d,bool high,out vec3 o[4]) {
-    vec3 ab=(a+b)*0.5,bc=(b+c)*0.5,cd=(c+d)*0.5;
-    vec3 abc=(ab+bc)*0.5,bcd=(bc+cd)*0.5,m=(abc+bcd)*0.5;
-    if(high){o[0]=m;o[1]=bcd;o[2]=cd;o[3]=d;}
-    else {o[0]=a;o[1]=ab;o[2]=abc;o[3]=m;}
+// Port of SubdividePatch's active tensor-product blossom branch in recursive.hlsl.
+vec3 blerp(vec3 a,vec3 b,vec3 c,vec3 d,float u,float v) {
+    precise float su=1.0-u, sv=1.0-v;
+    precise vec3 result=(a*(su*sv)+d*(u*v))+(b*(u*sv)+c*(su*v));
+    return result;
 }
-void child(inout vec3 c[16],uint x,uint y) {
-    vec3 tmp[16],outp[4];
-    for(int j=0;j<4;j++) {
-        halves(c[4*j],c[4*j+1],c[4*j+2],c[4*j+3],x!=0u,outp);
-        for(int i=0;i<4;i++) tmp[4*j+i]=outp[i];
+void reconstruct(inout vec3 c[16],int x,int y,int depth) {
+    float n=float(1u<<uint(depth));
+    vec2 U=vec2(float(x),float(x+1))/n;
+    vec2 V=vec2(float(y),float(y+1))/n;
+    vec3 D[2][2][3][3], E[2][2][2][2];
+    for(int l=0;l<2;l++) for(int k=0;k<2;k++)
+    for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
+        D[l][k][j][i]=blerp(c[4*j+i],c[4*j+i+1],
+                            c[4*(j+1)+i],c[4*(j+1)+i+1],U[k],V[l]);
     }
-    for(int i=0;i<4;i++) {
-        halves(tmp[i],tmp[4+i],tmp[8+i],tmp[12+i],y!=0u,outp);
-        for(int j=0;j<4;j++) c[4*j+i]=outp[j];
+    for(int l=0;l<2;l++) for(int k=0;k<2;k++)
+    for(int j=0;j<2;j++) for(int i=0;i<2;i++) {
+        E[l][k][j][i]=blerp(D[l][k][j][i],D[l][k][j][i+1],
+                            D[l][k][j+1][i],D[l][k][j+1][i+1],U[k],V[l]);
+    }
+    for(int l=0;l<2;l++) for(int k=0;k<2;k++)
+    for(int j=0;j<2;j++) for(int i=0;i<2;i++) {
+        c[4*(2*l+k)+2*j+i]=blerp(E[l][j][0][0],E[l][j][0][1],
+                                 E[l][j][1][0],E[l][j][1][1],U[i],V[k]);
     }
 }
 struct Node { int x; int y; int depth; int a; int b; };
@@ -99,47 +131,36 @@ void storeLeaf(uint id,Node q) {
         if(prev==slot) break;
         slot=prev;
     }
-    uint tile=uint(((q.y&1)<<1)|(q.x&1)),e=edgeIndex(tile);
-    Leaf l;
-    l.patchId=id;l.depth=uint(q.depth);l.flags=0u;l.tile=tile;l.edge=e;l.padding=0u;
-    for(int i=0;i<12;i++) l.xy[i]=0;
-    l.xy[0]=q.x;l.xy[1]=q.y;l.xy[2]=q.x+1;l.xy[3]=q.y;
-    l.xy[4]=q.x;l.xy[5]=q.y+1;l.xy[6]=q.x+1;l.xy[7]=q.y+1;
-    int a[2]=int[2](q.x,q.y),axis=1-int(e&1u);
-    if(q.a+1<q.depth) {
-        int delta=q.depth-q.a;
-        a[axis]=((a[axis]>>delta)+int(tile&1u))<<delta;
-        if(a[axis]!=(axis==0?q.x:q.y)) {
-            a[int(e&1u)]+=int(tile>>1);
-            l.flags|=1u;l.xy[8]=a[0];l.xy[9]=a[1];
-        }
-    }
-    if(q.b<q.depth) {
-        int b[2]=int[2](q.x,q.y),delta=q.depth-q.b;
-        b[1-int(e&1u)]+=int(tile&1u);
-        b[int(e&1u)]=((b[int(e&1u)]>>delta)+1-int(tile>>1))<<delta;
-        l.flags|=2u;l.xy[10]=b[0];l.xy[11]=b[1];
-    }
+    Leaf l=expandQuad(id,q.x,q.y,q.depth,q.a,q.b);
     atomicAdd(wedges,uint(bitCount(l.flags)));
     atomicMax(maxDepth,uint(q.depth));
-    leaf[slot]=l;
+    leaf[slot]=packQuad(id,q.x,q.y,q.depth,q.a,q.b);
 }
 void main() {
-    uint id=gl_GlobalInvocationID.x;
-    if(id>=pc.patches) return;
-    Node stack[31]; int top=1;
-    stack[0]=Node(0,0,0,0,0);
-    while(top>0) {
-        Node q=stack[--top];
+    uint index=gl_GlobalInvocationID.x;
+    uint level=uint(pc.eye.w);
+    uint id;
+    Node q;
+    if(level==0u) {
+        if(index>=pc.patches) return;
+        id=index;
+        q=Node(0,0,0,0,0);
+    } else {
+        uint readSlot=(level-1u)&1u;
+        if(index>=min(queued[readSlot],pc.capacity)) return;
+        uvec2 qbits=work[readSlot*pc.capacity+index];
+        id=qbits.x;
+        q=Node(int(qbits.y&1023u),int((qbits.y>>10u)&1023u),
+               int((qbits.y>>20u)&15u),int((qbits.y>>24u)&15u),int(qbits.y>>28u));
+    }
         vec3 cage[16];
         for(uint i=0u;i<16u;i++) cage[i]=p[id*17u+i].xyz;
-        for(int d=q.depth-1;d>=0;d--) child(cage,uint((q.x>>d)&1),uint((q.y>>d)&1));
-        if(!visible(cage)) continue;
+        if(q.depth>0) reconstruct(cage,q.x,q.y,q.depth);
+        if(!visible(cage)) return;
         bool edges[4]; bool split=flatness(cage,edges);
         if(!split || q.depth>=min(int(pc.maxDepth),10)) {
             if(!back(cage)) storeLeaf(id,q);
-            if(atomicAdd(overflow,0u)!=0u) return;
-            continue;
+            return;
         }
         uint e=edgeIndex(uint(((q.y&1)<<1)|(q.x&1)));
         int around[4]=int[4](q.depth,q.depth,q.depth,q.depth);
@@ -149,6 +170,18 @@ void main() {
         a[1]=b[0]=edges[0]?n:around[0];
         a[2]=b[3]=edges[2]?n:around[2];
         a[3]=b[1]=edges[1]?n:around[1];
-        for(int i=0;i<4;i++) stack[top++]=Node(q.x*2+(i&1),q.y*2+(i>>1),n,a[i],b[i]);
-    }
+        // The last ExecuteIndirect pass writes its children directly to
+        // the final queue, matching MAX_EI_DEPTH in the original.
+        if(n>=int(pc.maxDepth)) {
+            for(int i=0;i<4;i++)
+                storeLeaf(id,Node(q.x*2+(i&1),q.y*2+(i>>1),n,a[i],b[i]));
+            return;
+        }
+        uint writeSlot=level&1u;
+        uint slot=atomicAdd(queued[writeSlot],4u);
+        if(slot+4u>pc.capacity) { atomicOr(overflow,1u); return; }
+        for(int i=0;i<4;i++) {
+            uvec2 child=packQuad(id,q.x*2+(i&1),q.y*2+(i>>1),n,a[i],b[i]);
+            work[writeSlot*pc.capacity+slot+uint(i)]=child;
+        }
 }

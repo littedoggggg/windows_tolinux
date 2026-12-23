@@ -13,4 +13,5 @@ e0cad9bc3bbc0f81265fcbd5a05ed5f4 tess_vert.spv
 4279109dd0392b38ab36ff1efa1c81af view_mesh_mesh.spv
 63a11cf3d9aed60f8dfde311bb0a5fdb view_mesh_prepare_comp.spv
 dd9a7f9a12867de4a795a670c32911ea view_prepare_comp.spv
+8fe83e2a39263df482e8b2e2baa34151 view_queue_prepare_comp.spv
 60e8c4463ce994f6e97eb18e3b14185e view_vert.spv

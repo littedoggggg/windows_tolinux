@@ -1,0 +1,11 @@
+#version 450
+layout(local_size_x=1) in;
+layout(std430,binding=8) buffer QueueCounts { uint queued[2]; };
+layout(std430,binding=6) buffer Dispatch { uint dx; uint dy; uint dz; };
+layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
+void main() {
+    uint slot=uint(pc.eye.w)&1u;
+    uint count=min(queued[slot],pc.capacity);
+    queued[slot^1u]=0u;
+    dx=(count+63u)/64u; dy=1u; dz=1u;
+}

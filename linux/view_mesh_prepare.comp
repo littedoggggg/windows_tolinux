@@ -6,9 +6,10 @@ layout(std430,binding=6) buffer Dispatch { uint dx; uint dy; uint dz; };
 layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
 void main() {
     uint n=min(count,pc.capacity);
+    uint groups=(n+15u)/16u;
     uint width=max(1u,uint(pc.eye.w));
-    groupCountX=min(n,width);
-    groupCountY=n==0u?1u:(n+groupCountX-1u)/groupCountX;
+    groupCountX=min(groups,width);
+    groupCountY=groups==0u?1u:(groups+groupCountX-1u)/groupCountX;
     groupCountZ=1u; unused=0u;
     dx=(n+63u)/64u; dy=1; dz=1;
 }

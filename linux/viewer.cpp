@@ -75,6 +75,7 @@ struct Viewer {
     VkRenderPass pass{};
     VkPipeline graphics{}, tessGraphics{}, meshGraphics{};
     VkPipelineLayout meshLayout{};
+    VkDescriptorSetLayout graphicsSetLayout{};
     bool meshSupported=false;
     uint32_t meshGroupLimit=0, meshGroupWidth=0;
     PFN_vkCmdDrawMeshTasksIndirectEXT drawMesh=nullptr;
@@ -93,13 +94,14 @@ struct Viewer {
         VkPhysicalDeviceMeshShaderPropertiesEXT mp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
         VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2}; props.pNext=&mp;
         vkGetPhysicalDeviceProperties2(ctx.physical,&props);
-        if(mp.maxMeshOutputVertices<12 || mp.maxMeshOutputPrimitives<4) return false;
+        if(mp.maxMeshOutputVertices<192 || mp.maxMeshOutputPrimitives<64 ||
+           mp.maxMeshWorkGroupInvocations<16 || mp.maxMeshWorkGroupSize[0]<16) return false;
         // Tile indirect mesh workgroups in X/Y. Keep the rectangular dispatch
         // within both the per-axis and total workgroup limits.
         meshGroupWidth=std::min({256u,mp.maxMeshWorkGroupCount[0],mp.maxMeshWorkGroupTotalCount});
         if(!meshGroupWidth) return false;
         uint32_t rows=std::min(mp.maxMeshWorkGroupCount[1],mp.maxMeshWorkGroupTotalCount/meshGroupWidth);
-        meshGroupLimit=uint32_t(std::min<uint64_t>(200000,uint64_t(meshGroupWidth)*rows));
+        meshGroupLimit=uint32_t(std::min<uint64_t>(200000,uint64_t(meshGroupWidth)*rows*16));
         return meshGroupLimit>0;
     }
     void loadMeshCommand() {
@@ -329,7 +331,7 @@ struct Viewer {
             fi.width=extent.width; fi.height=extent.height; fi.layers=1;
             VkFramebuffer fb; check(vkCreateFramebuffer(d(),&fi,nullptr,&fb)); frames.push_back(fb);
         }
-        createGraphics();
+        if(graphicsLayout) createGraphics();
         if(tessLayout) createGraphics(true);
         if(meshLayout) createGraphics(false,true);
     }
@@ -337,6 +339,7 @@ struct Viewer {
         if(!graphicsLayout) {
             VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80};
             VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+            li.setLayoutCount=1; li.pSetLayouts=&graphicsSetLayout;
             li.pushConstantRangeCount=1; li.pPushConstantRanges=&pc;
             check(vkCreatePipelineLayout(d(),&li,nullptr,&graphicsLayout));
         }
@@ -416,12 +419,8 @@ struct Viewer {
         glfwTerminate();
     }
 };
-struct Leaf {
-    uint32_t patch, depth, flags, tile;
-    int32_t xy[6][2];
-    uint32_t edge, padding;
-};
-static_assert(sizeof(Leaf)==72);
+struct Quad { uint32_t patch, packed; };
+static_assert(sizeof(Quad)==8);
 #ifdef BEZIER_IMGUI
 struct Panel {
     VkDevice device{};
@@ -472,6 +471,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
     }
     if(points.empty() || points.size()%17) throw std::runtime_error("Expected 17 vertices per patch");
     uint32_t n=uint32_t(points.size()/17);
+    if(points.size()/17>16777216u) throw std::runtime_error("Too many patches for vertex patch IDs");
     V3 lo{points[0][0],points[0][1],points[0][2]}, hi=lo;
     for(size_t i=0;i<points.size();i++) if(i%17!=16) {
         auto p=points[i]; lo={std::min(lo.x,p[0]),std::min(lo.y,p[1]),std::min(lo.z,p[2])};
@@ -487,25 +487,32 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
     auto d=v.d(); auto& ctx=v.ctx;
     if(initialMesh && !v.meshSupported) throw std::runtime_error("VK_EXT_mesh_shader unavailable (requires Vulkan 1.2)");
     const uint32_t cap=initialMesh?std::min(200000u,v.meshGroupLimit):200000u;
-    if((uint64_t(n)+63)/64>ctx.props.limits.maxComputeWorkGroupCount[0])
+    if((uint64_t(n)+63)/64>ctx.props.limits.maxComputeWorkGroupCount[0] ||
+       (uint64_t(cap)+63)/64>ctx.props.limits.maxComputeWorkGroupCount[0])
         throw std::runtime_error("Too many patches");
     auto storage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     auto p=ctx.make(points.size()*sizeof(Vec),storage);
-    auto cells=ctx.make(uint64_t(cap)*sizeof(Leaf),storage);
+    auto cells=ctx.make(uint64_t(cap)*sizeof(Quad),storage);
     auto counter=ctx.make(16,storage);
     auto args=ctx.make(16,storage|VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
     auto vertices=ctx.make(initialMesh?48: uint64_t(cap)*12*48,storage|VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     auto levels=ctx.make(112,storage);
     auto dispatch=ctx.make(12,storage|VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+    auto workQueue=ctx.make(uint64_t(cap)*2*sizeof(Quad),storage);
+    auto queueCounts=ctx.make(16,storage);
     memcpy(p.data,points.data(),points.size()*sizeof(Vec));
-    std::array<Buffer,7> bs{p,cells,counter,args,vertices,levels,dispatch};
-    std::array<VkDescriptorSetLayoutBinding,7> bindings{};
-    for(uint32_t i=0;i<7;i++) bindings[i]={i,VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,
+    std::array<Buffer,9> bs{p,cells,counter,args,vertices,levels,dispatch,workQueue,queueCounts};
+    std::array<VkDescriptorSetLayoutBinding,9> bindings{};
+    for(uint32_t i=0;i<9;i++) bindings[i]={i,VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,
+        i>=7 ? VK_SHADER_STAGE_COMPUTE_BIT :
         VK_SHADER_STAGE_COMPUTE_BIT | (v.tessSupported ? (VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT|VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0u) |
-        (v.meshSupported ? VK_SHADER_STAGE_MESH_BIT_EXT : 0u),nullptr};
+        (v.meshSupported ? VK_SHADER_STAGE_MESH_BIT_EXT : 0u) |
+        (i==0 ? VK_SHADER_STAGE_FRAGMENT_BIT : 0u),nullptr};
     VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    li.bindingCount=7; li.pBindings=bindings.data();
+    li.bindingCount=9; li.pBindings=bindings.data();
     VkDescriptorSetLayout sl; check(vkCreateDescriptorSetLayout(d,&li,nullptr,&sl));
+    v.graphicsSetLayout=sl;
+    v.createGraphics();
     if(v.meshSupported) {
         VkPushConstantRange mpc{VK_SHADER_STAGE_MESH_BIT_EXT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80};
         VkPipelineLayoutCreateInfo ml{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -524,23 +531,24 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
     VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pli.setLayoutCount=1; pli.pSetLayouts=&sl; pli.pushConstantRangeCount=1; pli.pPushConstantRanges=&range;
     VkPipelineLayout layout; check(vkCreatePipelineLayout(d,&pli,nullptr,&layout));
-    VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,7};
+    VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,9};
     VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpi.maxSets=1; dpi.poolSizeCount=1; dpi.pPoolSizes=&ps;
     VkDescriptorPool pool; check(vkCreateDescriptorPool(d,&dpi,nullptr,&pool));
     VkDescriptorSetAllocateInfo dai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     dai.descriptorPool=pool; dai.descriptorSetCount=1; dai.pSetLayouts=&sl;
     VkDescriptorSet set; check(vkAllocateDescriptorSets(d,&dai,&set));
-    std::array<VkDescriptorBufferInfo,7> infos{};
-    std::array<VkWriteDescriptorSet,7> writes{};
-    for(uint32_t i=0;i<7;i++) {
+    std::array<VkDescriptorBufferInfo,9> infos{};
+    std::array<VkWriteDescriptorSet,9> writes{};
+    for(uint32_t i=0;i<9;i++) {
         infos[i]={bs[i].buffer,0,bs[i].size};
         writes[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET; writes[i].dstSet=set;
         writes[i].dstBinding=i; writes[i].descriptorCount=1; writes[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[i].pBufferInfo=&infos[i];
     }
-    vkUpdateDescriptorSets(d,7,writes.data(),0,nullptr);
+    vkUpdateDescriptorSets(d,9,writes.data(),0,nullptr);
     auto classify=pipeline(d,layout,"view_classify_comp");
+    auto queuePrepare=pipeline(d,layout,"view_queue_prepare_comp");
     auto prepare=pipeline(d,layout,"view_prepare_comp");
     auto emit=pipeline(d,layout,"view_emit_comp");
     VkPipeline meshPrepare=initialMesh?pipeline(d,layout,"view_mesh_prepare_comp"):VK_NULL_HANDLE;
@@ -619,7 +627,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
         ImGui::SliderFloat("Lambda",&lambda,0.0f,1.0f);
         ImGui::CheckboxFlags("Triangle wireframe",&flags,1);
         ImGui::CheckboxFlags("Patch borders",&flags,2);
-        ImGui::CheckboxFlags("Checker texture",&flags,4);
+        ImGui::CheckboxFlags("Hex texture",&flags,4);
         ImGui::Text("GPU compute %.3f ms",computeMs/std::max(1,framesRendered));
         ImGui::Text("GPU graphics %.3f ms",graphicsMs/std::max(1,framesRendered));
         ImGui::End(); ImGui::Render();
@@ -673,6 +681,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
         scene[24]=paperCamera ? tol*2.0f/float(w) : tol*1.1547005f/float(h); scene[25]=lambda; scene[26]=reference?1.0f:0.0f;
         memcpy(levels.data,scene.data(),sizeof(scene));
         memset(counter.data,0,16);
+        memset(queueCounts.data,0,16);
         bool captureKey=!headless && glfwGetKey(v.window,GLFW_KEY_F5)==GLFW_PRESS;
         bool capture=(headless && framesRendered==frameLimit-1) || (captureKey && !captureWasDown && v.canCapture);
         captureWasDown=captureKey;
@@ -688,7 +697,9 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
         check(vkResetCommandPool(d,cp,0));
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; check(vkBeginCommandBuffer(cmd,&bi));
         if(primitiveQuery) vkCmdResetQueryPool(cmd,primitiveQuery,0,1);
-        Params params{n,cap,10,tol,{eye.x,eye.y,eye.z,meshMode?float(v.meshGroupWidth):1.0f}};
+        // MAX_EI_DEPTH in the original is 6. Both Vulkan indirect paths
+        // share this limit so their geometry remains comparable.
+        Params params{n,cap,6,tol,{eye.x,eye.y,eye.z,meshMode?float(v.meshGroupWidth):1.0f}};
         if(queries) {
             vkCmdResetQueryPool(cmd,queries,0,3);
             vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,queries,0);
@@ -696,9 +707,23 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
         vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,layout,0,1,&set,0,nullptr);
         vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(params),&params);
         if(!tessMode) {
-        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,classify);
-        vkCmdDispatch(cmd,(n+63)/64,1,1);
-        barrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT);
+        // Ping-pong compact Quad queues, as in the original ExecuteIndirect path.
+        for(uint32_t level=0;level<params.depth;level++) {
+            params.eye[3]=float(level);
+            vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(params),&params);
+            vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,classify);
+            if(level==0) vkCmdDispatch(cmd,(n+63)/64,1,1);
+            else vkCmdDispatchIndirect(cmd,dispatch.buffer,0);
+            barrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT);
+            if(level+1<params.depth) {
+                vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,queuePrepare);
+                vkCmdDispatch(cmd,1,1,1);
+                barrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
+                        VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT|VK_ACCESS_INDIRECT_COMMAND_READ_BIT);
+            }
+        }
+        params.eye[3]=meshMode?float(v.meshGroupWidth):1.0f;
+        vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(params),&params);
         vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,meshMode?meshPrepare:prepare); vkCmdDispatch(cmd,1,1,1);
         if(meshMode) {
             barrier(cmd,VK_PIPELINE_STAGE_MESH_SHADER_BIT_EXT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT|VK_PIPELINE_STAGE_HOST_BIT,
@@ -735,6 +760,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
             vkCmdPushConstants(cmd,v.meshLayout,VK_SHADER_STAGE_MESH_BIT_EXT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80,cameraData.data());
             v.drawMesh(cmd,args.buffer,0,1,sizeof(VkDrawMeshTasksIndirectCommandEXT));
         } else {
+            vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,v.graphicsLayout,0,1,&set,0,nullptr);
             vkCmdPushConstants(cmd,v.graphicsLayout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80,cameraData.data());
             vkCmdDrawIndirect(cmd,args.buffer,0,1,sizeof(VkDrawIndirectCommand));
         }
@@ -848,7 +874,8 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
     vkDestroySemaphore(d,finished,nullptr); vkDestroySemaphore(d,available,nullptr);
     vkDestroyCommandPool(d,cp,nullptr);
     if(meshPrepare) vkDestroyPipeline(d,meshPrepare,nullptr);
-    vkDestroyPipeline(d,emit,nullptr); vkDestroyPipeline(d,prepare,nullptr); vkDestroyPipeline(d,classify,nullptr);
+    vkDestroyPipeline(d,emit,nullptr); vkDestroyPipeline(d,prepare,nullptr);
+    vkDestroyPipeline(d,queuePrepare,nullptr); vkDestroyPipeline(d,classify,nullptr);
     vkDestroyDescriptorPool(d,pool,nullptr); vkDestroyPipelineLayout(d,layout,nullptr); vkDestroyDescriptorSetLayout(d,sl,nullptr);
     return 0;
 }

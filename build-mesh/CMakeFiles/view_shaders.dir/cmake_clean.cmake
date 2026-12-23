@@ -9,6 +9,7 @@ file(REMOVE_RECURSE
   "view_mesh_mesh.spv"
   "view_mesh_prepare_comp.spv"
   "view_prepare_comp.spv"
+  "view_queue_prepare_comp.spv"
   "view_vert.spv"
 )
 

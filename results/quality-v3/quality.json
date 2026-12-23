@@ -1,0 +1,380 @@
+[
+  {
+    "camera": 0,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.004280734807252884,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.004512291867285967,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.0045110005885362625,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.007098767906427383,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.007002182304859161,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.006999915465712547,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.011073275469243526,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.01200649794191122,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.012006903067231178,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.0033746324479579926,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.0038632017094641924,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.003863409860059619,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.0054942243732512,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.006104649044573307,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.0061048464849591255,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.009622519835829735,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.010388640686869621,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.010388427414000034,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.0027767533902078867,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.002856433391571045,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.0028563670348376036,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.004673757590353489,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.004464485216885805,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.004464488010853529,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.007353717926889658,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.007603563368320465,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.007603910751640797,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.005508648231625557,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.0049715046770870686,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.00496818358078599,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.008339518681168556,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.007849562913179398,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.007848534733057022,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.012543924152851105,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.012558717280626297,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.012560541741549969,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.004850486293435097,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.005005900282412767,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.005006469786167145,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.007654723711311817,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.008692988194525242,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.008693884126842022,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.01214041281491518,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.01659507490694523,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.0165940560400486,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.007148893550038338,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.006414907984435558,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 0.5,
+    "mode": "mesh",
+    "mean_flip": 0.00641609076410532,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.011662512086331844,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.011490683071315289,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 1.0,
+    "mode": "mesh",
+    "mean_flip": 0.01148825790733099,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.017756566405296326,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.017828036099672318,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 2.0,
+    "mode": "mesh",
+    "mean_flip": 0.01782674342393875,
+    "reference": "max_tessellation_proxy"
+  }
+]

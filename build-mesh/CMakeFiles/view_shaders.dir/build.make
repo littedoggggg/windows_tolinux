@@ -67,6 +67,7 @@ include CMakeFiles/view_shaders.dir/compiler_depend.make
 include CMakeFiles/view_shaders.dir/progress.make
 
 CMakeFiles/view_shaders: view_classify_comp.spv
+CMakeFiles/view_shaders: view_queue_prepare_comp.spv
 CMakeFiles/view_shaders: view_prepare_comp.spv
 CMakeFiles/view_shaders: view_emit_comp.spv
 CMakeFiles/view_shaders: view_mesh_prepare_comp.spv
@@ -78,43 +79,58 @@ CMakeFiles/view_shaders: tess_tesc.spv
 CMakeFiles/view_shaders: tess_tese.spv
 
 tess_tesc.spv: /home/jovyan/windows_tolinux/linux/tess.tesc
+tess_tesc.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Generating tess_tesc.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/tess.tesc -o /home/jovyan/windows_tolinux/build-mesh/tess_tesc.spv
 
 tess_tese.spv: /home/jovyan/windows_tolinux/linux/tess.tese
+tess_tese.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Generating tess_tese.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/tess.tese -o /home/jovyan/windows_tolinux/build-mesh/tess_tese.spv
 
 tess_vert.spv: /home/jovyan/windows_tolinux/linux/tess.vert
+tess_vert.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Generating tess_vert.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/tess.vert -o /home/jovyan/windows_tolinux/build-mesh/tess_vert.spv
 
 view_classify_comp.spv: /home/jovyan/windows_tolinux/linux/view_classify.comp
+view_classify_comp.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Generating view_classify_comp.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view_classify.comp -o /home/jovyan/windows_tolinux/build-mesh/view_classify_comp.spv
 
 view_emit_comp.spv: /home/jovyan/windows_tolinux/linux/view_emit.comp
+view_emit_comp.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Generating view_emit_comp.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view_emit.comp -o /home/jovyan/windows_tolinux/build-mesh/view_emit_comp.spv
 
 view_frag.spv: /home/jovyan/windows_tolinux/linux/view.frag
+view_frag.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Generating view_frag.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view.frag -o /home/jovyan/windows_tolinux/build-mesh/view_frag.spv
 
 view_mesh_mesh.spv: /home/jovyan/windows_tolinux/linux/view_mesh.mesh
+view_mesh_mesh.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Generating view_mesh_mesh.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.2 /home/jovyan/windows_tolinux/linux/view_mesh.mesh -o /home/jovyan/windows_tolinux/build-mesh/view_mesh_mesh.spv
 
 view_mesh_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_mesh_prepare.comp
+view_mesh_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Generating view_mesh_prepare_comp.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view_mesh_prepare.comp -o /home/jovyan/windows_tolinux/build-mesh/view_mesh_prepare_comp.spv
 
 view_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_prepare.comp
+view_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Generating view_prepare_comp.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view_prepare.comp -o /home/jovyan/windows_tolinux/build-mesh/view_prepare_comp.spv
 
+view_queue_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_queue_prepare.comp
+view_queue_prepare_comp.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Generating view_queue_prepare_comp.spv"
+	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view_queue_prepare.comp -o /home/jovyan/windows_tolinux/build-mesh/view_queue_prepare_comp.spv
+
 view_vert.spv: /home/jovyan/windows_tolinux/linux/view.vert
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Generating view_vert.spv"
+view_vert.spv: /home/jovyan/windows_tolinux/linux/view_quad.glsl
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --blue --bold --progress-dir=/home/jovyan/windows_tolinux/build-mesh/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Generating view_vert.spv"
 	/home/jovyan/vk-local/root/usr/bin/glslangValidator -V --target-env vulkan1.1 /home/jovyan/windows_tolinux/linux/view.vert -o /home/jovyan/windows_tolinux/build-mesh/view_vert.spv
 
 view_shaders: CMakeFiles/view_shaders
@@ -127,6 +143,7 @@ view_shaders: view_frag.spv
 view_shaders: view_mesh_mesh.spv
 view_shaders: view_mesh_prepare_comp.spv
 view_shaders: view_prepare_comp.spv
+view_shaders: view_queue_prepare_comp.spv
 view_shaders: view_vert.spv
 view_shaders: CMakeFiles/view_shaders.dir/build.make
 .PHONY : view_shaders

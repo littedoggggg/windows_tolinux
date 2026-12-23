@@ -1,20 +1,23 @@
 #version 450
 layout(vertices=16) out;
 layout(std430,binding=5) readonly buffer Scene { mat4 vp; vec4 eye; vec4 forward; vec4 settings; } scene;
-float eps(vec3 p) {return scene.settings.x*max(0.001,abs(dot(p-scene.eye.xyz,scene.forward.xyz)));}
+float eps(vec3 p) {return abs(scene.settings.x*dot(p-scene.eye.xyz,scene.forward.xyz));}
 void main() {
     uint i=uint(gl_InvocationID);
     gl_out[gl_InvocationID].gl_Position=gl_in[gl_InvocationID].gl_Position;
     if(i!=0u) return;
     vec3 c[16]; for(int k=0;k<16;k++) c[k]=gl_in[k].gl_Position.xyz;
-    bool left=true,right=true,bottom=true,top=true,nearOut=true,farOut=true;
-    for(int k=0;k<16;k++) {
-        vec4 q=scene.vp*vec4(c[k],1);
-        left=left && q.x< -q.w; right=right && q.x>q.w;
-        bottom=bottom && q.y< -q.w; top=top && q.y>q.w;
-        nearOut=nearOut && q.z<0; farOut=farOut && q.z>q.w;
+    vec3 lo=c[0],hi=c[0];
+    for(int k=1;k<16;k++) {lo=min(lo,c[k]);hi=max(hi,c[k]);}
+    mat4 clipRows=transpose(scene.vp);
+    vec4 planes[6]=vec4[6](clipRows[3]+clipRows[0],clipRows[3]-clipRows[0],clipRows[3]+clipRows[1],
+                           clipRows[3]-clipRows[1],clipRows[3]+clipRows[2],clipRows[3]-clipRows[2]);
+    bool outside=false;
+    for(int k=0;k<6;k++) {
+        vec3 corner=mix(lo,hi,greaterThanEqual(planes[k].xyz,vec3(0)));
+        outside=outside || dot(vec4(corner,1),planes[k])<0.0;
     }
-    if(left || right || bottom || top || nearOut || farOut) {
+    if(outside) {
         for(int k=0;k<4;k++) gl_TessLevelOuter[k]=0;
         gl_TessLevelInner[0]=0; gl_TessLevelInner[1]=0; return;
     }
