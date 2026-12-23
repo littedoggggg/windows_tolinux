@@ -73,7 +73,37 @@ struct Viewer {
     VkSurfaceKHR surface{};
     VkSwapchainKHR swap{};
     VkRenderPass pass{};
-    VkPipeline graphics{}, tessGraphics{};
+    VkPipeline graphics{}, tessGraphics{}, meshGraphics{};
+    VkPipelineLayout meshLayout{};
+    bool meshSupported=false;
+    uint32_t meshGroupLimit=0;
+    PFN_vkCmdDrawMeshTasksIndirectEXT drawMesh=nullptr;
+    // Mesh shaders are optional. Require Vulkan 1.2 for SPIR-V 1.4 support.
+    bool queryMesh(VkPhysicalDeviceMeshShaderFeaturesEXT& mf) {
+        if(ctx.props.apiVersion<VK_API_VERSION_1_2) return false;
+        uint32_t n=0; check(vkEnumerateDeviceExtensionProperties(ctx.physical,nullptr,&n,nullptr));
+        std::vector<VkExtensionProperties> exts(n);
+        check(vkEnumerateDeviceExtensionProperties(ctx.physical,nullptr,&n,exts.data()));
+        bool found=false;
+        for(auto& e:exts) if(std::strcmp(e.extensionName,VK_EXT_MESH_SHADER_EXTENSION_NAME)==0) found=true;
+        if(!found) return false;
+        VkPhysicalDeviceFeatures2 f{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2}; f.pNext=&mf;
+        vkGetPhysicalDeviceFeatures2(ctx.physical,&f);
+        if(!mf.meshShader) return false;
+        VkPhysicalDeviceMeshShaderPropertiesEXT mp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
+        VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2}; props.pNext=&mp;
+        vkGetPhysicalDeviceProperties2(ctx.physical,&props);
+        if(mp.maxMeshOutputVertices<12 || mp.maxMeshOutputPrimitives<4) return false;
+        meshGroupLimit=std::min(mp.maxMeshWorkGroupCount[0],mp.maxMeshWorkGroupTotalCount);
+        return meshGroupLimit>0;
+    }
+    void loadMeshCommand() {
+        if(meshSupported) {
+            drawMesh=reinterpret_cast<PFN_vkCmdDrawMeshTasksIndirectEXT>(vkGetDeviceProcAddr(d(),"vkCmdDrawMeshTasksIndirectEXT"));
+            if(!drawMesh) throw std::runtime_error("Mesh indirect command unavailable");
+        }
+        std::cout<<"Mesh shader: "<<(meshSupported?"supported":"unavailable")<<"\n";
+    }
     VkPipelineLayout tessLayout{};
     bool tessSupported=false, pipelineStats=false;
     VkPipelineLayout graphicsLayout{};
@@ -95,7 +125,7 @@ struct Viewer {
         uint32_t extCount; auto exts=glfwGetRequiredInstanceExtensions(&extCount);
         if(!exts) throw std::runtime_error("No Vulkan window extensions");
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-        app.pApplicationName="Bezier viewer"; app.apiVersion=VK_API_VERSION_1_1;
+        app.pApplicationName="Bezier viewer"; app.apiVersion=VK_API_VERSION_1_2;
         VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         ci.pApplicationInfo=&app; ci.enabledExtensionCount=extCount; ci.ppEnabledExtensionNames=exts;
         check(vkCreateInstance(&ci,nullptr,&ctx.instance));
@@ -121,7 +151,10 @@ struct Viewer {
         float priority=1;
         VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
         qi.queueFamilyIndex=ctx.family; qi.queueCount=1; qi.pQueuePriorities=&priority;
-        const char* extension=VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+        VkPhysicalDeviceMeshShaderFeaturesEXT mf{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT};
+        meshSupported=queryMesh(mf);
+        mf.taskShader=VK_FALSE;
+        const char* extensions[]={VK_KHR_SWAPCHAIN_EXTENSION_NAME,VK_EXT_MESH_SHADER_EXTENSION_NAME};
         VkPhysicalDeviceFeatures supported{}, enabled{};
         vkGetPhysicalDeviceFeatures(ctx.physical,&supported);
         tessSupported=supported.tessellationShader && ctx.props.limits.maxTessellationPatchSize>=16;
@@ -130,16 +163,20 @@ struct Viewer {
         enabled.pipelineStatisticsQuery=pipelineStats;
         VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
         di.pEnabledFeatures=&enabled;
-        di.queueCreateInfoCount=1; di.pQueueCreateInfos=&qi; di.enabledExtensionCount=1; di.ppEnabledExtensionNames=&extension;
+        di.queueCreateInfoCount=1; di.pQueueCreateInfos=&qi;
+        di.enabledExtensionCount=meshSupported?2:1; di.ppEnabledExtensionNames=extensions;
+        if(meshSupported) { mf.meshShader=VK_TRUE; mf.multiviewMeshShader=VK_FALSE;
+            mf.primitiveFragmentShadingRateMeshShader=VK_FALSE; mf.meshShaderQueries=VK_FALSE; di.pNext=&mf; }
         check(vkCreateDevice(ctx.physical,&di,nullptr,&ctx.device));
         vkGetDeviceQueue(d(),ctx.family,0,&ctx.queue);
+        loadMeshCommand();
         std::cout<<"Vulkan device: "<<ctx.props.deviceName<<"\n";
         createSwap();
     }
     void initHeadless(uint32_t width,uint32_t height) {
         headless=true; extent={width,height};
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-        app.pApplicationName="Bezier offscreen";app.apiVersion=VK_API_VERSION_1_1;
+        app.pApplicationName="Bezier offscreen";app.apiVersion=VK_API_VERSION_1_2;
         VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;
         check(vkCreateInstance(&ci,nullptr,&ctx.instance));
         uint32_t count=0;check(vkEnumeratePhysicalDevices(ctx.instance,&count,nullptr));
@@ -171,9 +208,16 @@ struct Viewer {
         float priority=1;
         VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
         qi.queueFamilyIndex=ctx.family;qi.queueCount=1;qi.pQueuePriorities=&priority;
+        VkPhysicalDeviceMeshShaderFeaturesEXT mf{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT};
+        meshSupported=queryMesh(mf);
+        mf.taskShader=VK_FALSE; mf.multiviewMeshShader=VK_FALSE;
+        mf.primitiveFragmentShadingRateMeshShader=VK_FALSE; mf.meshShaderQueries=VK_FALSE;
+        const char* extension=VK_EXT_MESH_SHADER_EXTENSION_NAME;
         VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};di.pEnabledFeatures=&enabled;
+        if(meshSupported) {mf.meshShader=VK_TRUE; di.pNext=&mf; di.enabledExtensionCount=1; di.ppEnabledExtensionNames=&extension;}
         di.queueCreateInfoCount=1;di.pQueueCreateInfos=&qi;
         check(vkCreateDevice(ctx.physical,&di,nullptr,&ctx.device));vkGetDeviceQueue(d(),ctx.family,0,&ctx.queue);
+        loadMeshCommand();
         std::cout<<"Vulkan device: "<<ctx.props.deviceName<<"\n";
         colorFormat=VK_FORMAT_R8G8B8A8_UNORM;canCapture=true;
         VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
@@ -280,20 +324,21 @@ struct Viewer {
         }
         createGraphics();
         if(tessLayout) createGraphics(true);
+        if(meshLayout) createGraphics(false,true);
     }
-    void createGraphics(bool tess=false) {
+    void createGraphics(bool tess=false,bool mesh=false) {
         if(!graphicsLayout) {
             VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80};
             VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
             li.pushConstantRangeCount=1; li.pPushConstantRanges=&pc;
             check(vkCreatePipelineLayout(d(),&li,nullptr,&graphicsLayout));
         }
-        VkShaderModule vs=module(tess?"tess_vert":"view_vert"), fs=module("view_frag");
+        VkShaderModule vs=module(mesh?"view_mesh_mesh":tess?"tess_vert":"view_vert"), fs=module("view_frag");
         VkShaderModule tc=tess?module("tess_tesc"):VK_NULL_HANDLE;
         VkShaderModule te=tess?module("tess_tese"):VK_NULL_HANDLE;
         VkPipelineShaderStageCreateInfo stages[4]{};
         for(auto& s:stages) s.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stages[0].stage=VK_SHADER_STAGE_VERTEX_BIT; stages[0].module=vs; stages[0].pName="main";
+        stages[0].stage=mesh?VK_SHADER_STAGE_MESH_BIT_EXT:VK_SHADER_STAGE_VERTEX_BIT; stages[0].module=vs; stages[0].pName="main";
         stages[1].stage=VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module=fs; stages[1].pName="main";
         if(tess) {
             stages[2].stage=VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT; stages[2].module=tc; stages[2].pName="main";
@@ -306,7 +351,7 @@ struct Viewer {
         vin.vertexAttributeDescriptionCount=3; vin.pVertexAttributeDescriptions=attrs;
         VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
         ia.topology=tess?VK_PRIMITIVE_TOPOLOGY_PATCH_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        if(tess) {vin.vertexBindingDescriptionCount=0;vin.vertexAttributeDescriptionCount=0;}
+        if(tess || mesh) {vin.vertexBindingDescriptionCount=0;vin.vertexAttributeDescriptionCount=0;}
         VkPipelineTessellationStateCreateInfo ts{VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO};
         ts.patchControlPoints=16;
         VkViewport vp{0,0,float(extent.width),float(extent.height),0,1}; VkRect2D sc{{0,0},extent};
@@ -322,17 +367,20 @@ struct Viewer {
         VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
         blend.attachmentCount=1; blend.pAttachments=&ba;
         VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
-        pi.stageCount=tess?4:2; pi.pStages=stages; pi.pVertexInputState=&vin; pi.pInputAssemblyState=&ia;
+        pi.stageCount=tess?4:2; pi.pStages=stages;
+        if(!mesh) {pi.pVertexInputState=&vin; pi.pInputAssemblyState=&ia;}
         if(tess) pi.pTessellationState=&ts;
         pi.pViewportState=&vpci; pi.pRasterizationState=&rs; pi.pMultisampleState=&ms;
-        pi.pDepthStencilState=&ds; pi.pColorBlendState=&blend; pi.layout=tess?tessLayout:graphicsLayout; pi.renderPass=pass;
-        auto result=vkCreateGraphicsPipelines(d(),VK_NULL_HANDLE,1,&pi,nullptr,tess?&tessGraphics:&graphics);
+        pi.pDepthStencilState=&ds; pi.pColorBlendState=&blend; pi.layout=mesh?meshLayout:tess?tessLayout:graphicsLayout; pi.renderPass=pass;
+        auto result=vkCreateGraphicsPipelines(d(),VK_NULL_HANDLE,1,&pi,nullptr,mesh?&meshGraphics:tess?&tessGraphics:&graphics);
         vkDestroyShaderModule(d(),vs,nullptr); vkDestroyShaderModule(d(),fs,nullptr);
         if(tc) vkDestroyShaderModule(d(),tc,nullptr);
         if(te) vkDestroyShaderModule(d(),te,nullptr);
         check(result);
     }
     void destroySwap() {
+        if(meshGraphics) vkDestroyPipeline(d(),meshGraphics,nullptr);
+        meshGraphics=VK_NULL_HANDLE;
         if(tessGraphics) vkDestroyPipeline(d(),tessGraphics,nullptr);
         tessGraphics=VK_NULL_HANDLE;
         if(graphics) vkDestroyPipeline(d(),graphics,nullptr);
@@ -352,6 +400,7 @@ struct Viewer {
     ~Viewer() {
         if(d()) {
             vkDeviceWaitIdle(d()); destroySwap();
+            if(meshLayout) vkDestroyPipelineLayout(d(),meshLayout,nullptr);
             if(tessLayout) vkDestroyPipelineLayout(d(),tessLayout,nullptr);
             if(graphicsLayout) vkDestroyPipelineLayout(d(),graphicsLayout,nullptr);
         }
@@ -404,7 +453,7 @@ struct Panel {
     }
 };
 #endif
-static int runViewer(const char* path,int frameLimit,bool initialTess,float initialEpsilon,float lambda,int cameraIndex,
+static int runViewer(const char* path,int frameLimit,bool initialTess,bool initialMesh,float initialEpsilon,float lambda,int cameraIndex,
                      const std::string& output,uint32_t width,uint32_t height,const std::string& statsPath,int orbitFrames,bool paperCamera,bool reference) {
     bool headless=!output.empty();
     std::ifstream in(path); if(!in) throw std::runtime_error("Cannot open input");
@@ -429,7 +478,8 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         throw std::runtime_error("Invalid epsilon or lambda");
     Viewer v; if(headless) v.initHeadless(width,height); else v.init();
     auto d=v.d(); auto& ctx=v.ctx;
-    constexpr uint32_t cap=200000;
+    if(initialMesh && !v.meshSupported) throw std::runtime_error("VK_EXT_mesh_shader unavailable (requires Vulkan 1.2)");
+    const uint32_t cap=initialMesh?std::min(200000u,v.meshGroupLimit):200000u;
     if((uint64_t(n)+63)/64>ctx.props.limits.maxComputeWorkGroupCount[0])
         throw std::runtime_error("Too many patches");
     auto storage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -437,17 +487,25 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
     auto cells=ctx.make(uint64_t(cap)*sizeof(Leaf),storage);
     auto counter=ctx.make(16,storage);
     auto args=ctx.make(16,storage|VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
-    auto vertices=ctx.make(uint64_t(cap)*12*48,storage|VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    auto vertices=ctx.make(initialMesh?48: uint64_t(cap)*12*48,storage|VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     auto levels=ctx.make(112,storage);
     auto dispatch=ctx.make(12,storage|VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
     memcpy(p.data,points.data(),points.size()*sizeof(Vec));
     std::array<Buffer,7> bs{p,cells,counter,args,vertices,levels,dispatch};
     std::array<VkDescriptorSetLayoutBinding,7> bindings{};
     for(uint32_t i=0;i<7;i++) bindings[i]={i,VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,
-        VK_SHADER_STAGE_COMPUTE_BIT | (v.tessSupported ? (VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT|VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0u),nullptr};
+        VK_SHADER_STAGE_COMPUTE_BIT | (v.tessSupported ? (VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT|VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) : 0u) |
+        (v.meshSupported ? VK_SHADER_STAGE_MESH_BIT_EXT : 0u),nullptr};
     VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     li.bindingCount=7; li.pBindings=bindings.data();
     VkDescriptorSetLayout sl; check(vkCreateDescriptorSetLayout(d,&li,nullptr,&sl));
+    if(v.meshSupported) {
+        VkPushConstantRange mpc{VK_SHADER_STAGE_MESH_BIT_EXT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80};
+        VkPipelineLayoutCreateInfo ml{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+        ml.setLayoutCount=1; ml.pSetLayouts=&sl; ml.pushConstantRangeCount=1; ml.pPushConstantRanges=&mpc;
+        check(vkCreatePipelineLayout(d,&ml,nullptr,&v.meshLayout));
+        v.createGraphics(false,true);
+    }
     if(v.tessSupported) {
         VkPushConstantRange tpc{VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT|VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,0,80};
         VkPipelineLayoutCreateInfo tl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -478,6 +536,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
     auto classify=pipeline(d,layout,"view_classify_comp");
     auto prepare=pipeline(d,layout,"view_prepare_comp");
     auto emit=pipeline(d,layout,"view_emit_comp");
+    VkPipeline meshPrepare=initialMesh?pipeline(d,layout,"view_mesh_prepare_comp"):VK_NULL_HANDLE;
     VkCommandPoolCreateInfo cpi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     cpi.queueFamilyIndex=ctx.family;
     VkCommandPool cp; check(vkCreateCommandPool(d,&cpi,nullptr,&cp));
@@ -492,7 +551,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
     VkSemaphore available, finished;
     check(vkCreateSemaphore(d,&sci,nullptr,&available)); check(vkCreateSemaphore(d,&sci,nullptr,&finished));
     if(initialTess && !v.tessSupported) throw std::runtime_error("Hardware tessellation unsupported");
-    int flags=0; bool tessMode=initialTess, modeKeyWasDown=false; bool keyWasDown[4]={};
+    int flags=0; bool tessMode=initialTess, meshMode=initialMesh, modeKeyWasDown=false; bool keyWasDown[4]={};
     bool captureWasDown=false;
     int framesRendered=0;
     auto start=std::chrono::steady_clock::now();
@@ -547,7 +606,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         if(!headless) {
         ImGui_ImplVulkan_NewFrame(); ImGui_ImplGlfw_NewFrame(); ImGui::NewFrame();
         ImGui::Begin("Bezier parameters");
-        if(v.tessSupported) ImGui::Checkbox("Hardware tessellation",&tessMode);
+        if(v.tessSupported && !meshMode) ImGui::Checkbox("Hardware tessellation",&tessMode);
         else ImGui::TextUnformatted("Hardware tessellation unavailable");
         ImGui::SliderFloat("Pixel error",&tol,0.01f,100.0f,"%.3f",ImGuiSliderFlags_Logarithmic);
         ImGui::SliderFloat("Lambda",&lambda,0.0f,1.0f);
@@ -560,7 +619,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         }
 #endif
         bool modeKey=glfwGetKey(v.window,GLFW_KEY_2)==GLFW_PRESS;
-        if(modeKey && !modeKeyWasDown && v.tessSupported) tessMode=!tessMode;
+        if(modeKey && !modeKeyWasDown && v.tessSupported && !meshMode) tessMode=!tessMode;
         modeKeyWasDown=modeKey;
         int keys[4]={GLFW_KEY_1,GLFW_KEY_B,GLFW_KEY_T,GLFW_KEY_0};
         for(int k=0;k<4;k++) {
@@ -633,13 +692,18 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,classify);
         vkCmdDispatch(cmd,(n+63)/64,1,1);
         barrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT);
-        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,prepare); vkCmdDispatch(cmd,1,1,1);
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,meshMode?meshPrepare:prepare); vkCmdDispatch(cmd,1,1,1);
+        if(meshMode) {
+            barrier(cmd,VK_PIPELINE_STAGE_MESH_SHADER_BIT_EXT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT|VK_PIPELINE_STAGE_HOST_BIT,
+                    VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_INDIRECT_COMMAND_READ_BIT|VK_ACCESS_HOST_READ_BIT);
+        } else {
         barrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
                 VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_INDIRECT_COMMAND_READ_BIT);
         vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,emit);
         vkCmdDispatchIndirect(cmd,dispatch.buffer,0);
         barrier(cmd,VK_PIPELINE_STAGE_VERTEX_INPUT_BIT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT|VK_PIPELINE_STAGE_HOST_BIT,
                 VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT|VK_ACCESS_INDIRECT_COMMAND_READ_BIT|VK_ACCESS_HOST_READ_BIT);
+        }
         }
         if(queries) vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,queries,1);
         VkClearValue clear[2]{};
@@ -648,8 +712,10 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         rbi.renderPass=v.pass; rbi.framebuffer=v.frames[image]; rbi.renderArea.extent=v.extent;
         rbi.clearValueCount=2; rbi.pClearValues=clear;
         vkCmdBeginRenderPass(cmd,&rbi,VK_SUBPASS_CONTENTS_INLINE);
-        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,tessMode?v.tessGraphics:v.graphics);
-        VkDeviceSize offset=0; vkCmdBindVertexBuffers(cmd,0,1,&vertices.buffer,&offset);
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,tessMode?v.tessGraphics:meshMode?v.meshGraphics:v.graphics);
+        if(!tessMode && !meshMode) {
+            VkDeviceSize offset=0; vkCmdBindVertexBuffers(cmd,0,1,&vertices.buffer,&offset);
+        }
         std::array<float,20> cameraData{}; std::copy(mat.begin(),mat.end(),cameraData.begin());
         cameraData[16]=eye.x; cameraData[17]=eye.y; cameraData[18]=eye.z; cameraData[19]=float(flags|(tessMode?8:0));
         if(primitiveQuery && tessMode) vkCmdBeginQuery(cmd,primitiveQuery,0,0);
@@ -657,6 +723,10 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
             vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,v.tessLayout,0,1,&set,0,nullptr);
             vkCmdPushConstants(cmd,v.tessLayout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT|VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,0,80,cameraData.data());
             vkCmdDraw(cmd,n*16,1,0,0);
+        } else if(meshMode) {
+            vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,v.meshLayout,0,1,&set,0,nullptr);
+            vkCmdPushConstants(cmd,v.meshLayout,VK_SHADER_STAGE_MESH_BIT_EXT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80,cameraData.data());
+            v.drawMesh(cmd,args.buffer,0,1,sizeof(VkDrawMeshTasksIndirectCommandEXT));
         } else {
             vkCmdPushConstants(cmd,v.graphicsLayout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,80,cameraData.data());
             vkCmdDrawIndirect(cmd,args.buffer,0,1,sizeof(VkDrawIndirectCommand));
@@ -713,7 +783,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
                                        sizeof(tessTriangles),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WAIT_BIT));
         auto counters=static_cast<const uint32_t*>(counter.data);
         if(stats.is_open()) {
-            stats<<framesRendered<<","<<(tessMode?"tess":"indirect")<<",";
+            stats<<framesRendered<<","<<(tessMode?"tess":meshMode?"mesh":"indirect")<<",";
             if(queries) stats<<frameCompute<<","<<frameGraphics; else stats<<",";
             stats<<",";
             if(!tessMode) stats<<counters[0]<<","<<counters[2]<<","<<(uint64_t(counters[0])*2+counters[2])<<","<<counters[3]<<","<<counters[1];
@@ -753,7 +823,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
         std::cout<<"Frames: "<<framesRendered<<" elapsed seconds: "<<seconds<<"\n";
     }
     auto stat=static_cast<const uint32_t*>(counter.data);
-    std::cout<<"BENCHMARK mode="<<(tessMode?"tess":"indirect")
+    std::cout<<"BENCHMARK mode="<<(tessMode?"tess":meshMode?"mesh":"indirect")
              <<" frames="<<framesRendered<<" leaves="<<stat[0]<<" wedges="<<stat[2]
              <<" depth="<<stat[3]<<" compute_ms="<<computeMs/std::max(1,framesRendered)
              <<" graphics_ms="<<graphicsMs/std::max(1,framesRendered)<<"\n";
@@ -768,24 +838,25 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,float init
 #endif
     vkDestroySemaphore(d,finished,nullptr); vkDestroySemaphore(d,available,nullptr);
     vkDestroyCommandPool(d,cp,nullptr);
+    if(meshPrepare) vkDestroyPipeline(d,meshPrepare,nullptr);
     vkDestroyPipeline(d,emit,nullptr); vkDestroyPipeline(d,prepare,nullptr); vkDestroyPipeline(d,classify,nullptr);
     vkDestroyDescriptorPool(d,pool,nullptr); vkDestroyPipelineLayout(d,layout,nullptr); vkDestroyDescriptorSetLayout(d,sl,nullptr);
     return 0;
 }
 int main(int argc,char** argv) try {
     if(argc<2) {
-        std::cerr<<"Usage: bezier_view input.obj [--frames N] [--mode indirect|tess] [--epsilon E] [--lambda L] [--camera N] [--headless output.ppm] [--width W] [--height H] [--stats file.csv] [--orbit-frames N]\n";
+        std::cerr<<"Usage: bezier_view input.obj [--frames N] [--mode indirect|tess|mesh] [--epsilon E] [--lambda L] [--camera N] [--headless output.ppm] [--width W] [--height H] [--stats file.csv] [--orbit-frames N]\n";
         return 1;
     }
-    int frames=0,cameraIndex=0; bool tess=false; float epsilon=1,lambda=.5f;
+    int frames=0,cameraIndex=0; bool tess=false, mesh=false; float epsilon=1,lambda=.5f;
     std::string output,statsPath; bool paperCamera=false,reference=false; int orbitFrames=0; uint32_t width=1280,height=800;
     for(int i=2;i<argc;i+=2) {
         if(i+1>=argc) throw std::runtime_error("Missing option value");
         std::string key=argv[i],value=argv[i+1];
         if(key=="--frames") {frames=std::stoi(value);if(frames<=0) throw std::runtime_error("Invalid frame count");}
         else if(key=="--mode") {
-            if(value!="tess" && value!="indirect") throw std::runtime_error("Invalid mode");
-            tess=value=="tess";
+            if(value!="tess" && value!="indirect" && value!="mesh") throw std::runtime_error("Invalid mode");
+            tess=value=="tess"; mesh=value=="mesh";
         }
         else if(key=="--epsilon") epsilon=std::stof(value);
         else if(key=="--lambda") lambda=std::stof(value);
@@ -801,5 +872,5 @@ int main(int argc,char** argv) try {
         }
         else throw std::runtime_error("Unknown option "+key);
     }
-    return runViewer(argv[1],frames,tess,epsilon,lambda,cameraIndex,output,width,height,statsPath,orbitFrames,paperCamera,reference);
+    return runViewer(argv[1],frames,tess,mesh,epsilon,lambda,cameraIndex,output,width,height,statsPath,orbitFrames,paperCamera,reference);
 } catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}

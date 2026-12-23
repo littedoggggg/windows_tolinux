@@ -46,7 +46,7 @@ def quality(args, out):
             render(args, ppm, "tess", args.reference_epsilon, camera, 0.5, extra=("--reference", 1))
             save_render_png(ppm, ref)
         for epsilon in (0.5, 1.0, 2.0):
-            for mode in ("tess", "indirect"):
+            for mode in (("tess", "indirect", "mesh") if args.include_mesh else ("tess", "indirect")):
                 stem = f"{mode}_e{epsilon}_c{camera}"
                 ppm, png = out / (stem + ".ppm"), out / (stem + ".png")
                 render(args, ppm, mode, epsilon, camera, 0.5)
@@ -60,7 +60,7 @@ def quality(args, out):
     lines = ["% FLIP errors; reference type recorded in quality.csv", r"\begin{tabular}{llrrrrrr}",
              r"\hline", r"$\epsilon$ & Mode & C0 & C1 & C2 & C3 & C4 & C5 \\", r"\hline"]
     for eps in (0.5, 1.0, 2.0):
-        for mode in ("tess", "indirect"):
+        for mode in (("tess", "indirect", "mesh") if args.include_mesh else ("tess", "indirect")):
             vals = [r["mean_flip"] for r in rows if r["epsilon"] == eps and r["mode"] == mode]
             lines.append(f"{eps} & {mode} & " + " & ".join(f"{v:.5f}" for v in vals) + r" \\")
         lines.append(r"\hline")
@@ -71,7 +71,7 @@ def benchmark(args, out):
     rows = []
     for lam in (0.5, 0.0):
         for epsilon in (0.5, 1.0, 2.0):
-            for mode in ("tess", "indirect"):
+            for mode in (("tess", "indirect", "mesh") if args.include_mesh else ("tess", "indirect")):
                 if lam == 0 and mode == "tess":
                     continue
                 for repeat in range(args.repeats):
@@ -94,7 +94,7 @@ def benchmark(args, out):
                     triangles = median("triangles")
                     wedge_ratio = statistics.median(
                         int(r["wedges"])/int(r["triangles"]) if int(r["triangles"]) else 0
-                        for r in samples) if mode == "indirect" else None
+                        for r in samples) if mode in ("indirect", "mesh") else None
                     rows.append(dict(mode=mode, epsilon=epsilon, lambda_value=lam, repeat=repeat,
                                      frames=len(samples), median_gpu_ms=total_ms,
                                      median_compute_ms=median("compute_ms"),
@@ -121,6 +121,7 @@ def main():
     p.add_argument("--out", default="experiment-results")
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
+    p.add_argument("--include-mesh", action="store_true", help="Include VK_EXT_mesh_shader path (requires support)")
     p.add_argument("--references", help="Directory containing reference_c0.png ... reference_c5.png")
     p.add_argument("--reference-epsilon", type=float, default=0.01)
     p.add_argument("--frames", type=int, default=2000)

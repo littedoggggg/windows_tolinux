@@ -1,0 +1,3 @@
+mode,epsilon,lambda_value,repeat,frames,median_gpu_ms,median_compute_ms,median_graphics_ms,median_triangles,median_wedge_fraction
+tess,0.5,0.5,0,2000,0.27361972300000004,0.000400761,0.273239,361770.0,
+indirect,0.5,0.5,0,2000,11.905663,11.3965,0.372247,150925.5,0.22435320456156174

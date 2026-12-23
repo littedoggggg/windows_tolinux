@@ -24,11 +24,16 @@ if(BEZIER_VIEWER)
     find_package(glfw3 REQUIRED)
     if(glfw3_FOUND)
         set(VIEW_SPV)
-        foreach(stage view_classify.comp view_prepare.comp view_emit.comp view.vert view.frag tess.vert tess.tesc tess.tese)
+        foreach(stage view_classify.comp view_prepare.comp view_emit.comp view_mesh_prepare.comp view_mesh.mesh view.vert view.frag tess.vert tess.tesc tess.tese)
+            if(stage STREQUAL "view_mesh.mesh")
+                set(view_target_env vulkan1.2)
+            else()
+                set(view_target_env vulkan1.1)
+            endif()
             string(REPLACE "." "_" stem "${stage}")
             set(out "${CMAKE_CURRENT_BINARY_DIR}/${stem}.spv")
             add_custom_command(OUTPUT "${out}"
-                COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.1
+                COMMAND "${GLSLANG_VALIDATOR}" -V --target-env ${view_target_env}
                         "${CMAKE_CURRENT_SOURCE_DIR}/${stage}" -o "${out}"
                 DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${stage}" VERBATIM)
             list(APPEND VIEW_SPV "${out}")
