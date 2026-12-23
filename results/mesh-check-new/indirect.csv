@@ -1,0 +1,2 @@
+frame,mode,compute_ms,graphics_ms,leaves,wedges,triangles,depth,overflow
+0,indirect,45.0686,0.71664,64406,34659,163471,4,0

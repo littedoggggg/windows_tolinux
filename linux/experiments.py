@@ -81,7 +81,10 @@ def benchmark(args, out):
                     render(args, out / (stem+".ppm"), mode, epsilon, 0, lam, total,
                            ("--stats", stats, "--orbit-frames", args.frames))
                     with stats.open(newline="") as f:
-                        samples = list(csv.DictReader(f))[args.warmup:]
+                        all_samples = list(csv.DictReader(f))
+                    if any(r["overflow"] not in ("", "0") for r in all_samples):
+                        raise RuntimeError("Leaf capacity exceeded; results invalid")
+                    samples = all_samples[args.warmup:]
                     if len(samples) != args.frames:
                         raise RuntimeError("Unexpected frame count")
                     if any(r["overflow"] not in ("", "0") for r in samples):

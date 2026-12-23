@@ -1,7 +1,7 @@
 {
   "width": 640,
   "height": 480,
-  "mean_absolute_channel_difference": 0.00015625,
+  "mean_absolute_channel_difference": 0.00013671875,
   "max_channel_difference": 15,
-  "changed_pixel_fraction": 0.000244140625
+  "changed_pixel_fraction": 0.00023763020833333335
 }

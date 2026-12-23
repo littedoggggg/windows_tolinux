@@ -5,9 +5,12 @@ layout(std430,binding=3) buffer Args { uint groupCountX; uint groupCountY; uint 
 layout(std430,binding=6) buffer Dispatch { uint dx; uint dy; uint dz; };
 layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
 void main() {
-    groupCountX=min(count,pc.capacity);
-    dx=(min(count,pc.capacity)+63u)/64u; dy=1; dz=1;
-    groupCountY=1; groupCountZ=1; unused=0;
+    uint n=min(count,pc.capacity);
+    uint width=max(1u,uint(pc.eye.w));
+    groupCountX=min(n,width);
+    groupCountY=n==0u?1u:(n+groupCountX-1u)/groupCountX;
+    groupCountZ=1u; unused=0u;
+    dx=(n+63u)/64u; dy=1; dz=1;
 }
 
 

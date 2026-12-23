@@ -76,7 +76,7 @@ struct Viewer {
     VkPipeline graphics{}, tessGraphics{}, meshGraphics{};
     VkPipelineLayout meshLayout{};
     bool meshSupported=false;
-    uint32_t meshGroupLimit=0;
+    uint32_t meshGroupLimit=0, meshGroupWidth=0;
     PFN_vkCmdDrawMeshTasksIndirectEXT drawMesh=nullptr;
     // Mesh shaders are optional. Require Vulkan 1.2 for SPIR-V 1.4 support.
     bool queryMesh(VkPhysicalDeviceMeshShaderFeaturesEXT& mf) {
@@ -94,7 +94,12 @@ struct Viewer {
         VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2}; props.pNext=&mp;
         vkGetPhysicalDeviceProperties2(ctx.physical,&props);
         if(mp.maxMeshOutputVertices<12 || mp.maxMeshOutputPrimitives<4) return false;
-        meshGroupLimit=std::min(mp.maxMeshWorkGroupCount[0],mp.maxMeshWorkGroupTotalCount);
+        // Tile indirect mesh workgroups in X/Y. Keep the rectangular dispatch
+        // within both the per-axis and total workgroup limits.
+        meshGroupWidth=std::min({256u,mp.maxMeshWorkGroupCount[0],mp.maxMeshWorkGroupTotalCount});
+        if(!meshGroupWidth) return false;
+        uint32_t rows=std::min(mp.maxMeshWorkGroupCount[1],mp.maxMeshWorkGroupTotalCount/meshGroupWidth);
+        meshGroupLimit=uint32_t(std::min<uint64_t>(200000,uint64_t(meshGroupWidth)*rows));
         return meshGroupLimit>0;
     }
     void loadMeshCommand() {
@@ -103,6 +108,8 @@ struct Viewer {
             if(!drawMesh) throw std::runtime_error("Mesh indirect command unavailable");
         }
         std::cout<<"Mesh shader: "<<(meshSupported?"supported":"unavailable")<<"\n";
+        if(meshSupported) std::cout<<"Mesh dispatch width: "<<meshGroupWidth
+                                   <<", leaf capacity: "<<meshGroupLimit<<"\n";
     }
     VkPipelineLayout tessLayout{};
     bool tessSupported=false, pipelineStats=false;
@@ -681,7 +688,7 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
         check(vkResetCommandPool(d,cp,0));
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; check(vkBeginCommandBuffer(cmd,&bi));
         if(primitiveQuery) vkCmdResetQueryPool(cmd,primitiveQuery,0,1);
-        Params params{n,cap,10,tol,{eye.x,eye.y,eye.z,1}};
+        Params params{n,cap,10,tol,{eye.x,eye.y,eye.z,meshMode?float(v.meshGroupWidth):1.0f}};
         if(queries) {
             vkCmdResetQueryPool(cmd,queries,0,3);
             vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,queries,0);
@@ -795,6 +802,8 @@ static int runViewer(const char* path,int frameLimit,bool initialTess,bool initi
             stats<<"\n";
         }
         if(static_cast<uint32_t*>(counter.data)[1]) {
+            if(headless) throw std::runtime_error("Leaf capacity exceeded at frame "+std::to_string(framesRendered)+
+                "; fixed-tolerance headless result invalid (capacity "+std::to_string(cap)+")");
             tol=std::min(1000000.0f,tol*2);
             std::cerr<<"Leaf capacity reached; increasing tolerance to "<<tol<<"\n";
         }

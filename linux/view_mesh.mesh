@@ -77,8 +77,9 @@ Vertex sampleVertex(Leaf c,uint j) {
 }
 
 void main() {
-    uint i=gl_WorkGroupID.x;
-    // The indirect command is clamped to the allocated capacity by the prepare pass.
+    uint i=gl_WorkGroupID.x+gl_NumWorkGroups.x*gl_WorkGroupID.y;
+    // The last row can contain padding workgroups.
+    if(i>=count) { SetMeshOutputsEXT(0u,0u); return; }
     SetMeshOutputsEXT(12u,4u);
     Leaf c=cell[i];
     uint idx[12]=uint[12](0u,1u,2u,3u,2u,1u,0u,0u,0u,0u,0u,0u);
