@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Patches { vec4 p[]; };
+layout(std430,binding=1) buffer Cells { uvec4 cell[]; };
+layout(std430,binding=2) buffer Counter { uint count; uint overflow; };
+layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
+void main() {
+    uint id=gl_GlobalInvocationID.x;
+    if(id>=pc.patches) return;
+    uint base=id*17;
+    float curvature=0.0;
+    vec3 center=vec3(0);
+    for(uint j=0;j<4;j++) for(uint i=0;i<4;i++) {
+        vec3 a=p[base+j*4+i].xyz;
+        center+=a/16.0;
+        if(i<2) curvature=max(curvature,length(a-2.0*p[base+j*4+i+1].xyz+p[base+j*4+i+2].xyz));
+        if(j<2) curvature=max(curvature,length(a-2.0*p[base+(j+1)*4+i].xyz+p[base+(j+2)*4+i].xyz));
+    }
+    float dist=max(length(center-pc.eye.xyz),0.001);
+    uint depth=0;
+    float error=curvature/dist;
+    while(error>pc.tolerance && depth<pc.maxDepth) { error*=0.25; depth++; }
+    uint n=1u<<depth;
+    uint start=atomicAdd(count,n*n);
+    if(start+n*n>pc.capacity) atomicOr(overflow,1u);
+    for(uint y=0;y<n;y++) for(uint x=0;x<n;x++) {
+        uint slot=start+y*n+x;
+        if(slot<pc.capacity) cell[slot]=uvec4(id,x,y,n);
+    }
+}

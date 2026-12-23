@@ -1,0 +1,85 @@
+#version 450
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Patches { vec4 p[]; };
+struct Leaf { uint patchId; uint depth; uint flags; uint tile; int xy[12]; uint edge; uint padding; };
+layout(std430,binding=1) readonly buffer Cells { Leaf cell[]; };
+layout(std430,binding=2) readonly buffer Counter { uint count; uint overflow; };
+struct Vertex { vec4 position; vec4 normalColor; vec4 uv; };
+layout(std430,binding=4) buffer Output { Vertex vertices[]; };
+layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
+vec4 basis(float t) {
+    float s=1.0-t;
+    return vec4(s*s*s,3.0*t*s*s,3.0*t*t*s,t*t*t);
+}
+bool lessPoint(vec3 a,vec3 b) {
+    if(a.x!=b.x) return a.x<b.x;
+    if(a.y!=b.y) return a.y<b.y;
+    return a.z<b.z;
+}
+vec3 edge(uint base,uint a,uint step,uint k,uint n) {
+    vec3 q0=p[base+a].xyz, q1=p[base+a+step].xyz;
+    vec3 q2=p[base+a+2u*step].xyz, q3=p[base+a+3u*step].xyz;
+    bool reverseOrder=lessPoint(q3,q0) || (all(equal(q3,q0)) && lessPoint(q2,q1));
+    if(reverseOrder) {
+        vec3 tmp=q0; q0=q3; q3=tmp;
+        tmp=q1; q1=q2; q2=tmp;
+        k=n-k;
+    }
+    vec4 b=basis(float(k)/float(n));
+    precise vec3 result=(q0*b.x+q1*b.y)+(q2*b.z+q3*b.w);
+    return result;
+}
+vec4 evaluate(uint id,uint x,uint y,uint n) {
+    uint base=id*17u;
+    if((x==0u || x==n) && (y==0u || y==n))
+        return vec4(p[base+(y==n?12u:0u)+(x==n?3u:0u)].xyz,1);
+    if(y==0u || y==n) return vec4(edge(base,y==n?12u:0u,1u,x,n),1);
+    if(x==0u || x==n) return vec4(edge(base,x==n?3u:0u,4u,y,n),1);
+    vec4 a=basis(float(x)/float(n)), b=basis(float(y)/float(n));
+    vec3 pos=vec3(0);
+    for(uint j=0;j<4;j++) for(uint i=0;i<4;i++)
+        pos+=p[base+j*4+i].xyz*a[i]*b[j];
+    return vec4(pos,1);
+}
+
+uint edgeIndex(uint t) {
+    const uint e[4]=uint[4](0u,1u,3u,2u);
+    return e[t&3u];
+}
+
+vec4 derivative(float t) {
+    float s=1.0-t;
+    return vec4(-s*s,s*s-2.0*t*s,2.0*t*s-t*t,t*t);
+}
+Vertex sampleVertex(Leaf c,uint j) {
+    uint n=1u<<c.depth;
+    uint x=uint(c.xy[2u*j]), y=uint(c.xy[2u*j+1u]);
+    float u=float(x)/float(n), v=float(y)/float(n);
+    vec4 a=basis(u), b=basis(v), da=derivative(u), db=derivative(v);
+    vec3 du=vec3(0),dv=vec3(0);
+    uint base=c.patchId*17u;
+    for(uint r=0;r<4;r++) for(uint i=0;i<4;i++) {
+        vec3 q=p[base+r*4u+i].xyz;
+        du+=q*da[i]*b[r];
+        dv+=q*a[i]*db[r];
+    }
+    vec3 normal=cross(du,dv);
+    float len=length(normal);
+    normal=len>1e-20?normal/len:vec3(0,1,0);
+    uint packedColor=packUnorm4x8(vec4(clamp(p[base+16u].xyz,0.18,0.95),0));
+    return Vertex(evaluate(c.patchId,x,y,n),vec4(normal,float(packedColor)),vec4(u,v,0,0));
+}
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=min(count,pc.capacity)) return;
+    Leaf c=cell[i];
+    uint idx[12]=uint[12](0u,1u,2u,3u,2u,1u,0u,0u,0u,0u,0u,0u);
+    if((c.flags&1u)!=0u) {idx[6]=c.tile;idx[7]=edgeIndex(c.edge+3u);idx[8]=4u;}
+    if((c.flags&2u)!=0u) {idx[9]=edgeIndex(c.edge+1u);idx[10]=c.tile;idx[11]=5u;}
+    for(uint j=0;j<12;j++) {
+        uint k=idx[j];
+        if(k==4u && (c.flags&1u)==0u) k=0u;
+        if(k==5u && (c.flags&2u)==0u) k=0u;
+        vertices[i*12u+j]=sampleVertex(c,k);
+    }
+}

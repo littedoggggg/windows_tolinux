@@ -1,0 +1,5 @@
+frame,mode,compute_ms,graphics_ms,leaves,wedges,triangles,depth,overflow
+0,tess,0.00084,0.39208,,,31924,,
+1,tess,0.00088,0.26176,,,33120,,
+2,tess,0.00088,0.25304,,,35600,,
+3,tess,0.00084,0.26748,,,31924,,

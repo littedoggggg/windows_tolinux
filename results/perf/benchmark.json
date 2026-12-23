@@ -1,0 +1,110 @@
+[
+  {
+    "mode": "tess",
+    "epsilon": 0.5,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 0.36998,
+    "median_compute_ms": 0.00064,
+    "median_graphics_ms": 0.36936,
+    "median_triangles": 361770.0,
+    "median_wedge_fraction": null
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 0.5,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 12.40105,
+    "median_compute_ms": 11.73365,
+    "median_graphics_ms": 0.6555599999999999,
+    "median_triangles": 150925.5,
+    "median_wedge_fraction": 0.22435320456156174
+  },
+  {
+    "mode": "tess",
+    "epsilon": 1.0,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 0.39966,
+    "median_compute_ms": 0.0008,
+    "median_graphics_ms": 0.39886,
+    "median_triangles": 209528.0,
+    "median_wedge_fraction": null
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 1.0,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 6.31274,
+    "median_compute_ms": 5.9523,
+    "median_graphics_ms": 0.34664,
+    "median_triangles": 77180.0,
+    "median_wedge_fraction": 0.2276550514152155
+  },
+  {
+    "mode": "tess",
+    "epsilon": 2.0,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 0.30721999999999994,
+    "median_compute_ms": 0.00048,
+    "median_graphics_ms": 0.30674,
+    "median_triangles": 136558.0,
+    "median_wedge_fraction": null
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 2.0,
+    "lambda_value": 0.5,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 3.08786,
+    "median_compute_ms": 2.89444,
+    "median_graphics_ms": 0.19376,
+    "median_triangles": 37679.5,
+    "median_wedge_fraction": 0.20988580768399984
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 0.5,
+    "lambda_value": 0.0,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 2.86644,
+    "median_compute_ms": 2.68414,
+    "median_graphics_ms": 0.18334,
+    "median_triangles": 33561.0,
+    "median_wedge_fraction": 0.21945074152073363
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 1.0,
+    "lambda_value": 0.0,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 1.67644,
+    "median_compute_ms": 1.54572,
+    "median_graphics_ms": 0.13742,
+    "median_triangles": 15949.5,
+    "median_wedge_fraction": 0.18792606815823326
+  },
+  {
+    "mode": "indirect",
+    "epsilon": 2.0,
+    "lambda_value": 0.0,
+    "repeat": 0,
+    "frames": 2000,
+    "median_gpu_ms": 1.17922,
+    "median_compute_ms": 1.06664,
+    "median_graphics_ms": 0.11734,
+    "median_triangles": 9000.0,
+    "median_wedge_fraction": 0.12909780454374892
+  }
+]

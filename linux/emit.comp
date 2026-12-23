@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Patches { vec4 p[]; };
+layout(std430,binding=1) readonly buffer Cells { uvec4 cell[]; };
+layout(std430,binding=2) readonly buffer Counter { uint count; uint overflow; };
+layout(std430,binding=4) buffer Output { vec4 vertices[]; };
+layout(push_constant) uniform Params { uint patches; uint capacity; uint maxDepth; float tolerance; vec4 eye; } pc;
+vec4 basis(float t) {
+    float s=1.0-t;
+    return vec4(s*s*s,3.0*t*s*s,3.0*t*t*s,t*t*t);
+}
+vec4 evaluate(uint id,float u,float v) {
+    vec4 a=basis(u), b=basis(v);
+    vec3 pos=vec3(0);
+    for(uint j=0;j<4;j++) for(uint i=0;i<4;i++)
+        pos+=p[id*17+j*4+i].xyz*a[i]*b[j];
+    return vec4(pos,1);
+}
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=min(count,pc.capacity)) return;
+    uvec4 c=cell[i];
+    float u=float(c.y)/float(c.w), v=float(c.z)/float(c.w);
+    float u1=float(c.y+1u)/float(c.w), v1=float(c.z+1u)/float(c.w);
+    vec4 a=evaluate(c.x,u,v), b=evaluate(c.x,u1,v);
+    vec4 d=evaluate(c.x,u,v1), e=evaluate(c.x,u1,v1);
+    uint k=i*6u;
+    vertices[k]=a; vertices[k+1]=b; vertices[k+2]=e;
+    vertices[k+3]=a; vertices[k+4]=e; vertices[k+5]=d;
+}

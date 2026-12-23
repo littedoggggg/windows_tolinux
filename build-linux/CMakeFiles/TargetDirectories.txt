@@ -1,0 +1,6 @@
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/bezier_shaders.dir
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/bezier_vk.dir
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/view_shaders.dir
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/bezier_view.dir
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/edit_cache.dir
+/home/jovyan/windows_tolinux/build-linux/CMakeFiles/rebuild_cache.dir

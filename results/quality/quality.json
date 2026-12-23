@@ -1,0 +1,254 @@
+[
+  {
+    "camera": 0,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.006578714586794376,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.00752617884427309,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.01081183459609747,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.01148892566561699,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.016551950946450233,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 0,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.01933303289115429,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.005450659431517124,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.006655293516814709,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.008670800365507603,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.00990621279925108,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.014698834158480167,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 1,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.01597992517054081,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.0041488525457680225,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.00498165562748909,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.006984461098909378,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.007352249696850777,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.01092176791280508,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 2,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.011750166304409504,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.009310422465205193,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.008257278241217136,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.01460186019539833,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.014002480544149876,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.021910011768341064,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 3,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.022183937951922417,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.008135927841067314,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.008330903016030788,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.01279167365282774,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.014455712400376797,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.019530514255166054,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 4,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.029754014685750008,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 0.5,
+    "mode": "tess",
+    "mean_flip": 0.00922306440770626,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 0.5,
+    "mode": "indirect",
+    "mean_flip": 0.011524531058967113,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 1.0,
+    "mode": "tess",
+    "mean_flip": 0.01493915542960167,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 1.0,
+    "mode": "indirect",
+    "mean_flip": 0.017691364511847496,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 2.0,
+    "mode": "tess",
+    "mean_flip": 0.02336076647043228,
+    "reference": "max_tessellation_proxy"
+  },
+  {
+    "camera": 5,
+    "epsilon": 2.0,
+    "mode": "indirect",
+    "mean_flip": 0.026504462584853172,
+    "reference": "max_tessellation_proxy"
+  }
+]
